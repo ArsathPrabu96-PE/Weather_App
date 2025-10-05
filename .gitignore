@@ -1,0 +1,17 @@
+# Node
+node_modules/
+npm-debug.log*
+package-lock.json
+yarn.lock
+
+# Environment files
+.env
+.env.*
+
+# Local OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/

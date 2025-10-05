@@ -1,0 +1,283 @@
+:root{
+  /* Clean, neutral palette */
+  --bg: #f7f9fb;
+  --card: #ffffff;
+  --accent: #0c66d4; /* primary accent */
+  --accent-2: #0b84ff;
+  --muted: #6b7280;
+  --surface-shadow: 0 8px 28px rgba(12,34,60,0.06);
+  --anim-duration: 0.38s;
+  --anim-easing: ease-in-out;
+  --text: #0f172a; /* primary text color */
+  /* rain visuals controlled by JS via --rain-spacing, --rain-streak-opacity, --rain-streak-speed */
+  --rain-spacing: 30px;
+  --rain-droplet-opacity: 0.9;
+  --rain-streak-opacity: 0.22;
+  --rain-streak-speed: 1.8s;
+  --rain-splash-opacity: 0.08;
+}
+*{box-sizing:border-box}
+#appRoot{background:var(--bg); min-height:100vh}
+body{font-family:Inter, system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial; background:var(--bg); margin:0; color:var(--text)}
+.container{max-width:900px;margin:36px auto;padding:20px;background:transparent;border-radius:12px}
+.card{background:var(--card);border-radius:12px;padding:20px;box-shadow:var(--surface-shadow);}
+/* central wrapper */
+.center{max-width:820px;margin:0 auto}
+/* canvas for weather effects */
+#weatherCanvas{ position:fixed; left:0; top:0; width:100vw; height:100vh; pointer-events:none; z-index:0 }
+main.container{ position:relative; z-index:1 }
+
+/* Rain droplet overlay for main container when it's raining */
+body.bg-rain main.container{
+  overflow: hidden;
+}
+body.bg-rain main.container::before{
+  /* subtle tiled droplets (soft overlay) */
+  content:''; position:absolute; inset:0; z-index:2; pointer-events:none;
+  background-image: radial-gradient(circle at 10% 20%, rgba(255,255,255,calc(var(--rain-droplet-opacity,0.9))) 1px, transparent 2px), radial-gradient(circle at 60% 70%, rgba(255,255,255,calc(var(--rain-droplet-opacity,0.9))) 1px, transparent 2px);
+  background-size: var(--rain-spacing,30px) var(--rain-spacing,30px), calc(var(--rain-spacing,30px) - 2px) calc(var(--rain-spacing,30px) - 2px); mix-blend-mode:overlay; opacity:0.85;
+}
+body.bg-rain main.container::after{
+  /* animated streaks */
+  content:''; position:absolute; inset:0; z-index:3; pointer-events:none; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0));
+  background-repeat:repeat-x; background-size: 3px 60px; opacity:var(--rain-streak-opacity,0.22); transform:translateY(-20%);
+  animation: rainStreaks var(--rain-streak-speed,1.8s) linear infinite;
+}
+
+/* heavier rain: add splashes along the bottom */
+body.bg-rain.rain-heavy main.container::after{ box-shadow: inset 0 -20px 40px rgba(0,0,0,0.03); }
+body.bg-rain.rain-heavy main.container::before{ filter:blur(0.2px); }
+body.bg-rain.rain-heavy main.container .splash-line{ position:absolute; left:0; right:0; bottom:6px; height:32px; pointer-events:none; z-index:4 }
+body.bg-rain.rain-heavy main.container .splash-line:before{ content:''; position:absolute; left:50%; top:0; width:100%; height:100%; transform:translateX(-50%); background-image: radial-gradient(closest-side, rgba(255,255,255,var(--rain-splash-opacity,0.08)) 0%, transparent 60%); background-size: 24px 6px; opacity:0.9; animation: splashMove 1.2s linear infinite; }
+@keyframes splashMove{ 0%{ transform:translateX(-50%) translateY(0); opacity:0.35 }50%{ transform:translateX(-30%) translateY(-6px); opacity:0.95 }100%{ transform:translateX(-10%) translateY(0); opacity:0.35 } }
+@keyframes rainStreaks{
+  0%{ transform:translateY(-20%) translateX(0); opacity:0.18 }
+  50%{ transform:translateY(10%) translateX(20px); opacity:0.28 }
+  100%{ transform:translateY(120%) translateX(40px); opacity:0.18 }
+}
+
+/* typography tweaks */
+h1{margin:0 0 16px}
+.live-title{ font-family: 'Poppins', Inter, sans-serif; color:var(--text); letter-spacing:0.2px }
+.temp{ font-family: 'Poppins', Inter, sans-serif; font-size:40px; color:var(--text); font-weight:600 }
+.desc{ font-style:italic; color:#334155 }
+h1{margin:0 0 16px}
+.controls{display:flex;gap:10px;margin-bottom:18px}
+.controls input{flex:1;padding:12px 14px;border:1px solid #e6eefc;border-radius:10px;background:transparent;transition:box-shadow var(--anim-duration) var(--anim-easing)}
+.controls input:focus{outline:none;box-shadow:0 6px 18px rgba(12,102,212,0.08);border-color:rgba(12,102,212,0.12)}
+.controls button{padding:10px 14px;background:var(--accent);color:white;border:none;border-radius:10px;cursor:pointer;transition:transform .16s ease, box-shadow .16s ease}
+.controls button:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(12,102,212,0.12)}
+.controls button[type="button"]{background:#6b7280}
+.key-status{color:var(--muted);font-size:13px;margin-bottom:12px}
+.key-status .ks-value{font-family:monospace;background:#f8fafc;padding:4px 8px;border-radius:8px;margin-left:8px;border:1px solid rgba(2,6,23,0.03)}
+
+.bg-image{background-size:cover;background-position:center center;background-repeat:no-repeat}
+.reveal-btn{padding:8px 10px;border-radius:8px;border:1px solid #e5e7eb;background:white;cursor:pointer}
+.muted{background:#6b7280;color:white}
+.settings-status{min-height:20px}
+
+/* Weather graphic element shown in the result card */
+.weather-graphic{
+  width:160px;
+  height:120px;
+  margin:6px 0 8px 0;
+  background-repeat:no-repeat;
+  background-position:center center;
+  background-size:contain;
+  transition:transform var(--anim-duration) var(--anim-easing), opacity 220ms ease;
+  opacity:0.98;
+}
+
+/* compact mode hide animation */
+.weather-graphic.compact-hidden{ transform: scale(0.86); opacity:0; height:0; margin:0; padding:0; overflow:hidden }
+
+/* Entrance animation */
+.weather-graphic.enter{ animation: graphic-enter calc(var(--anim-duration) * 1.3) var(--anim-easing) forwards; }
+@keyframes graphic-enter{ from{ transform: translateY(8px) scale(.98); opacity:0 } to{ transform: translateY(0) scale(1); opacity:1 }}
+
+/* Assets-based backgrounds and night variants */
+.weather-sunny{ background-image: url("assets/sunny.svg"); }
+.weather-sunny.night{ background-image: url("assets/sunny-night.svg"); }
+.weather-cloudy{ background-image: url("assets/cloudy.svg"); }
+.weather-cloudy.night{ background-image: url("assets/cloudy-night.svg"); }
+.weather-rain{ background-image: url("assets/rain.svg"); }
+.weather-rain.night{ background-image: url("assets/rain-night.svg"); }
+.weather-snow{ background-image: url("assets/snow.svg"); }
+.weather-storm{ background-image: url("assets/storm.svg"); }
+.weather-mist{ background-image: url("assets/mist.svg"); }
+
+/* simple rain micro-animation still supported */
+.weather-graphic.weather-rain{ animation: rain-drop 1s linear infinite; }
+@keyframes rain-drop{ 0%{ transform: translateY(0);}50%{ transform: translateY(4px);}100%{ transform: translateY(0);} }
+
+/* Live header styling */
+.live-header{ display:flex;flex-direction:column;gap:8px;margin-bottom:12px }
+.live-title{ font-size:18px;font-weight:600;color:var(--primary,#0f172a) }
+.live-controls{ display:flex;gap:8px;align-items:center }
+.live-controls button{ padding:6px 10px;border-radius:8px;border:1px solid rgba(2,6,23,0.04);background:white;cursor:pointer;transition:box-shadow .18s ease}
+.live-controls button:hover{box-shadow:0 6px 18px rgba(2,6,23,0.06)}
+.live-controls .auto-label{ font-size:13px; color:#374151; display:flex; align-items:center; gap:6px }
+.last-updated{ font-size:12px;color:#6b7280 }
+
+/* Spinner for refresh feedback */
+.spinner{ display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid rgba(12,34,60,0.08);border-top-color:var(--accent);animation:spin 900ms linear infinite }
+@keyframes spin{ to{ transform:rotate(360deg) } }
+
+/* Weather-based animated page backgrounds (subtle gradients) */
+.bg-clear{ background: linear-gradient(180deg,#fffef5 0%, #fffaf0 100%); }
+.bg-cloud{ background: linear-gradient(180deg,#f7f8fa 0%, #eef3fa 100%); }
+.bg-rain{ background: linear-gradient(180deg,#eef7fb 0%, #e1f0f8 100%); }
+.bg-snow{ background: linear-gradient(180deg,#fbfcfe 0%, #f2f8ff 100%); }
+.bg-storm{ background: linear-gradient(180deg,#f2f6f9 0%, #e9f0f7 100%); }
+.bg-night{ background: linear-gradient(180deg,#07142a 0%, #0b2a44 100%); color:#e6f0ff }
+
+/* Live mode visual: stronger, broadcast-like gradient and subtle vignette */
+.live-mode{ background: linear-gradient(180deg,#071a33 0%, #08253f 40%, #071a2b 100%); color:#e8f4ff }
+.live-mode::before{ content:''; position:fixed; inset:0; pointer-events:none; background: radial-gradient(80% 60% at 50% 20%, rgba(255,255,255,0.02), transparent 20%), linear-gradient(180deg, rgba(0,0,0,0.05), rgba(0,0,0,0.12)); mix-blend-mode:multiply; z-index:0 }
+
+/* LIVE badge */
+.live-badge{ position:fixed; left:18px; top:18px; z-index:60; background:linear-gradient(90deg,#ff5a4a,#ff7b62); color:white; padding:6px 10px; border-radius:999px; font-weight:700; font-size:12px; letter-spacing:0.6px; box-shadow:0 8px 26px rgba(12,34,60,0.08); display:flex; align-items:center; gap:8px }
+.live-badge .dot{ width:8px; height:8px; background:#fff; border-radius:50%; box-shadow:0 0 8px rgba(255,120,96,0.8); }
+.live-mode .live-badge{ animation: livePulse 1.6s ease-in-out infinite; }
+@keyframes livePulse{ 0%{ transform:scale(1); filter:brightness(1) }50%{ transform:scale(1.03); filter:brightness(1.05) }100%{ transform:scale(1); filter:brightness(1) } }
+
+/* Water drop overlay for rain (subtle) */
+.bg-rain::after{ content:''; position:fixed; inset:0; background-image: radial-gradient(rgba(255,255,255,0.02) 1px, transparent 2px); opacity:0.12; z-index:0; pointer-events:none }
+
+/* Make result card stand out for live report */
+.result{padding:18px;border-radius:12px;background:linear-gradient(180deg,rgba(11,99,212,0.02),transparent);border:1px solid rgba(2,6,23,0.03);box-shadow:var(--surface-shadow)}
+.meta{ display:flex;flex-direction:column;gap:6px }
+.row{display:flex;align-items:center;justify-content:space-between}
+.main-info{display:flex;flex-direction:column}
+.temp{font-size:40px;font-weight:700}
+.desc{color:var(--muted)}
+.meta{color:var(--muted);text-align:right}
+.icon{width:96px;height:96px;background-size:contain;background-repeat:no-repeat}
+.hidden{display:none}
+.fade-in{animation:fadeInUp .4s ease both}
+.stagger-fade > *{opacity:0;transform:translateY(8px);animation:stagger .5s ease both}
+.stagger-fade > *:nth-child(1){animation-delay:0.06s}
+.stagger-fade > *:nth-child(2){animation-delay:0.12s}
+.stagger-fade > *:nth-child(3){animation-delay:0.18s}
+.stagger-fade > *:nth-child(4){animation-delay:0.24s}
+
+@keyframes fadeInUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes stagger{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.error{margin-top:12px;color:#b91c1c}
+.footer{margin-top:18px;color:var(--muted);font-size:13px}
+
+/* Forecast */
+.forecast-list{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+.forecast-item{flex:1 0 120px;padding:12px;border-radius:10px;background:rgba(11,99,212,0.03);text-align:center}
+.forecast-item .day{font-weight:600}
+.forecast-item .f-temp{font-size:18px;margin-top:6px}
+
+/* Modal */
+.modal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(6,12,22,0.38);backdrop-filter: blur(3px);z-index:40}
+.modal-content{background:var(--card);padding:20px;border-radius:12px;max-width:900px;max-height:86vh;width:94%;box-shadow:0 18px 46px rgba(12,34,60,0.08);transform-origin:center center;overflow:auto}
+.modal.show .modal-content{animation:modalPop .28s cubic-bezier(.2,.9,.2,1) both}
+
+/* Settings specific layout */
+#settingsModal .modal-content{ max-width:820px; padding:22px; background: linear-gradient(180deg, rgba(11,99,212,0.02), rgba(255,255,255,0.98)); }
+#settingsModal .modal-body{ display:grid; grid-template-columns: 1fr 320px; gap:18px; align-items:start }
+#settingsModal .modal-body .left-col{ display:flex; flex-direction:column; gap:12px }
+#settingsModal .modal-body .right-col{ background:transparent; }
+
+/* Form field alignment - two column rows */
+.modal .field.row{ display:grid; grid-template-columns: 1fr 220px; gap:12px; align-items:center }
+.modal .field.row label{ margin:0 }
+
+/* Actions and button groups */
+.actions{display:flex;gap:12px;justify-content:flex-end;margin-top:16px}
+.actions .btn{ padding:10px 14px;border-radius:10px;border:none;cursor:pointer; font-weight:600 }
+.actions .btn.primary{ background:var(--accent); color:white; box-shadow:0 10px 30px rgba(12,102,212,0.08) }
+.actions .btn.ghost{ background:transparent; border:1px solid rgba(2,6,23,0.05); color:var(--muted) }
+
+/* Effects area: cleaner grid and preset group */
+#effectsSettings{ display:flex; flex-direction:column; gap:12px; padding:14px }
+.effects-row{ display:flex; gap:12px; align-items:center }
+.effects-controls{ display:grid; grid-template-columns: 1fr 120px; gap:12px; align-items:center }
+.preset-group{ display:flex; gap:8px }
+.preset-group button{ padding:8px 10px; border-radius:8px; background:white; border:1px solid rgba(2,6,23,0.04); cursor:pointer }
+.preset-group button.primary{ background: linear-gradient(90deg,var(--accent),var(--accent-2)); color:white; border:none }
+
+/* Preview/Stop/Save row alignment */
+#effectsSettings .controls-row{ display:flex; justify-content:space-between; align-items:center; gap:12px }
+#effectsSettings .controls-row .left{ display:flex; gap:8px }
+#effectsSettings .controls-row .right{ display:flex; gap:8px }
+
+/* compact responsive fallback */
+@media (max-width:820px){
+  #settingsModal .modal-body{ grid-template-columns: 1fr; }
+  .modal .field.row{ grid-template-columns: 1fr }
+  .effects-controls{ grid-template-columns: 1fr }
+}
+
+/* Fallback: if modal-body not present (older HTML), apply layout to direct .modal-content children */
+#settingsModal .modal-content > :not(.modal-footer){ display:block }
+#settingsModal .modal-content > .settings-grid{ display:grid; grid-template-columns:1fr 320px; gap:18px }
+#settingsModal .modal-content .settings-left{ display:flex; flex-direction:column; gap:12px }
+#settingsModal .modal-content .settings-right{ display:flex; flex-direction:column; gap:12px }
+
+@keyframes modalPop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+
+/* icon animations */
+@keyframes floaty{from{transform:translateY(0)}50%{transform:translateY(-6px)}to{transform:translateY(0)}}
+@keyframes slow-rotate{from{transform:rotate(0deg)}to{transform:rotate(6deg)}}
+.icon.animate{animation: floaty var(--anim-duration) var(--anim-easing) infinite;}
+.icon.animate.rotate{animation: slow-rotate calc(var(--anim-duration) * 4) var(--anim-easing) infinite alternate}
+.modal .field{margin:8px 0}
+.modal input{width:100%;padding:12px;border:1px solid rgba(2,6,23,0.04);border-radius:10px}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.actions button{padding:10px 12px;border-radius:10px;border:none;background:var(--accent);color:white;cursor:pointer;transition:box-shadow .14s ease}
+.actions .muted{background:#6b7280}
+
+/* Effects settings box styling */
+#effectsSettings{ border:1px solid rgba(2,6,23,0.04); padding:12px; border-radius:10px; margin-top:12px; background: linear-gradient(180deg, rgba(11,99,212,0.02), transparent); display:flex; flex-direction:column; gap:10px }
+#effectsSettings h3{ margin:0 0 6px 0; font-size:16px }
+#effectsSettings label{ display:flex; align-items:center; gap:8px }
+#effectsSettings input[type="range"]{ width:220px }
+#effectsSettings input[type="color"]{ width:44px; height:32px; padding:0; border:none }
+#effectsSettings button{ padding:8px 10px; border-radius:8px; border:1px solid rgba(2,6,23,0.04); background:white; cursor:pointer }
+
+@media (max-width:720px){
+  #effectsSettings input[type="range"]{ width:100% }
+  .modal-content{ padding:14px; width:96%; max-width:640px }
+  .controls{flex-direction:column}
+  .controls button{width:100%}
+}
+
+/* settings button */
+.settings-btn{position:fixed;right:18px;bottom:18px;padding:12px 14px;border-radius:999px;border:none;background:var(--accent);color:white;box-shadow:0 12px 36px rgba(12,34,60,0.08);cursor:pointer}
+
+/* Helper small utilities */
+.muted-text{color:var(--muted)}
+.tiny{font-size:12px}
+
+/* Toast / transient notification */
+.app-toast{
+  position:fixed;
+  left:50%;
+  bottom:24px;
+  transform:translateX(-50%);
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  color: white;
+  padding:10px 14px;
+  border-radius:10px;
+  z-index:120;
+  font-weight:700;
+  box-shadow:0 10px 30px rgba(12,34,60,0.14);
+  display:flex;
+  align-items:center;
+  gap:12px;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .18s ease, transform .18s ease;
+}
+.app-toast.show{ opacity:1; pointer-events:auto; transform:translateX(-50%) translateY(0); }
+.app-toast .msg{ font-weight:600; }
+.app-toast .dismiss{ background:transparent;border:none;color:rgba(255,255,255,0.95);font-weight:700;cursor:pointer;padding:6px 8px;border-radius:8px }
+.app-toast .dismiss:hover{ background:rgba(255,255,255,0.06) }
+
+/* Visually-hidden (for screen readers) */
+.visually-hidden{ position:absolute !important; height:1px; width:1px; overflow:hidden; clip:rect(1px,1px,1px,1px); white-space:nowrap; border:0; padding:0; margin:-1px }

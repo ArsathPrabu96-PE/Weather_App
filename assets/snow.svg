@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" width="160" height="120">
+  <g fill="#cfd8dc">
+    <ellipse cx="60" cy="48" rx="44" ry="26"/>
+    <ellipse cx="100" cy="56" rx="36" ry="22"/>
+  </g>
+  <g fill="#ffffff">
+    <text x="40" y="92" font-size="36" font-family="Arial">*</text>
+    <text x="72" y="92" font-size="36" font-family="Arial">*</text>
+  </g>
+</svg>

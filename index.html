@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Live Weather App</title>
+  <!-- Fonts (served by Google Fonts) -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Canvas for live weather effects (particles, rain, snow, fog) -->
+  <canvas id="weatherCanvas" aria-hidden="true"></canvas>
+  <main class="container">
+    <h1>Live Weather</h1>
+    <div class="live-header">
+      <div class="live-title">Live Weather Report</div>
+      <div class="live-controls">
+        <button id="refreshBtn" type="button" title="Refresh now">⟳ Refresh</button>
+        <label class="auto-label"><input id="autoRefresh" type="checkbox"/> Auto-refresh</label>
+        <select id="refreshInterval" title="Auto-refresh interval">
+          <option value="60000">1 min</option>
+          <option value="300000" selected>5 min</option>
+          <option value="600000">10 min</option>
+        </select>
+      </div>
+      <div id="lastUpdated" class="last-updated">Last updated: —</div>
+      <div style="font-size:12px;color:#9ca3af">Tip: enable Compact mode in Settings to reduce visual chrome</div>
+    </div>
+  <div id="keyStatus" class="key-status">API key: <span class="ks-value">(not set)</span></div>
+
+    <form id="searchForm" class="controls" autocomplete="off">
+      <input id="cityInput" type="text" placeholder="Enter city (e.g. London)" />
+      <button type="submit">Search</button>
+      <button id="geoBtn" type="button">Use my location</button>
+    </form>
+
+    <section id="result" class="result hidden">
+      <div class="row">
+        <div class="main-info">
+          <h2 id="cityName">—</h2>
+          <div id="graphic" class="weather-graphic" aria-hidden="true"></div>
+          <div id="temp" class="temp">—</div>
+          <div id="desc" class="desc">—</div>
+        </div>
+        <div class="meta">
+          <div>Humidity: <span id="humidity">—</span>%</div>
+          <div>Wind: <span id="wind">—</span> m/s</div>
+        </div>
+      </div>
+      <div id="icon" class="icon"></div>
+    </section>
+
+    <section id="forecast" class="result hidden">
+      <h3>5-day forecast</h3>
+      <div id="forecastList" class="forecast-list"></div>
+    </section>
+
+    <div id="error" class="error hidden"></div>
+
+    <footer class="footer">Get an API key from OpenWeather and paste it when prompted.</footer>
+  </main>
+
+  <!-- Settings modal -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-content">
+      <h2 id="settingsTitle">Settings</h2>
+      <div class="modal-body">
+        <div class="left-col">
+          <div class="field">
+            <label for="apiKeyInput">OpenWeather API Key</label>
+            <input id="apiKeyInput" type="text" placeholder="Paste API key here" />
+          </div>
+          <fieldset style="margin-top:12px;border-top:1px dashed #eef2ff;padding-top:12px">
+        <legend>Animations</legend>
+        <div class="field">
+          <label for="animSpeed">Animation speed</label>
+          <select id="animSpeed">
+            <option value="fast">Fast</option>
+            <option value="normal" selected>Normal</option>
+            <option value="slow">Slow</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="animEasing">Easing</label>
+          <select id="animEasing">
+            <option value="ease">ease</option>
+            <option value="ease-in-out" selected>ease-in-out</option>
+            <option value="cubic">cubic-bezier(.2,.9,.2,1)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="customEasing">Or custom cubic-bezier (x1,y1,x2,y2)</label>
+          <input id="customEasing" placeholder="0.2,0.9,0.2,1" />
+        </div>
+        <div class="field">
+          <label for="customDuration">Or custom duration (seconds)</label>
+          <input id="customDuration" placeholder="0.4" />
+        </div>
+        <div class="field">
+          <label><input id="enableTempTween" type="checkbox" /> Animate temperature number</label>
+        </div>
+        <div class="field">
+          <label><input id="enableIconAnim" type="checkbox" /> Animate weather icon</label>
+        </div>
+        <div class="field">
+          <label><input id="compactMode" type="checkbox" /> Compact mode (hide decorative graphic)</label>
+        </div>
+        <div class="field">
+          <label for="revealKeyBtn">API key</label>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button id="revealKeyBtn" type="button">Show key briefly</button>
+            <input id="bgImageUrl" placeholder="Background image URL (optional)" style="flex:1" />
+            <button id="applyBgBtn" type="button" class="muted">Apply</button>
+          </div>
+        </div>
+        <div class="field">
+          <div id="bgPreview" style="margin-top:8px;display:none">
+            <img id="bgPreviewImg" src="" alt="preview" style="max-width:120px;max-height:80px;border-radius:6px;border:1px solid #e6eefc" />
+            <div style="font-size:12px;color:var(--muted);margin-top:6px">Preview — click Apply to set as background</div>
+          </div>
+        </div>
+        <div class="field">
+          <small class="muted">Easing format: either choose a preset or enter four comma-separated numbers between 0 and 1 (e.g. 0.2,0.9,0.2,1). Duration: seconds (0.1 - 5).</small>
+        </div>
+          </fieldset>
+        </div>
+        <div class="right-col">
+          <!-- effects UI and extras are injected here by script.js -->
+        </div>
+      </div>
+      <div class="actions">
+        <button id="saveSettings" type="button">Save Settings</button>
+        <button id="saveKey" type="button">Save Key</button>
+        <button id="clearKey" type="button">Clear Key</button>
+        <button id="removeBgBtn" type="button" class="muted">Remove background</button>
+        <button id="closeSettings" type="button" class="muted">Close</button>
+      </div>
+      <div id="settingsStatus" class="settings-status" aria-live="polite" style="margin-top:8px;color:var(--muted);font-size:13px"></div>
+    </div>
+  </div>
+
+  <button id="openSettings" title="Settings" class="settings-btn">⚙️</button>
+
+  <script src="script.js"></script>
+</body>
+</html>
